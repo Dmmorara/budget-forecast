@@ -100,10 +100,37 @@ def test_an_unknown_demo_household_is_a_404():
 # ── budget ──
 
 
-def test_the_budget_is_served_by_get_budget():
+def test_the_budget_is_served_by_get_budget_without_its_zeros():
     household = budgeted()
     res = client.get("/budget", params={"userId": household["userId"]})
-    assert res.json() == {"userId": household["userId"], "allocated": BUDGET, "isSynthetic": True}
+    used = {c: v for c, v in BUDGET.items() if v != 0}
+    assert res.json() == {"userId": household["userId"], "allocated": used, "isSynthetic": True}
+
+
+def test_a_zero_budget_category_with_no_spending_is_not_forecast():
+    """
+    The client sends every category, the unused ones as 0. Stored, those zeros
+    made the model predict a few hundred shillings for each, which the budget
+    screen then flagged as over a budget of nothing.
+    """
+    zeros = ["Gambling", "Crypto Purchase", "Jewellery", "Luxury Goods"]
+    household = signup()
+    user = household["userId"]
+    allocated = {"Rent": 20000.0, "Groceries": 12000.0, "Transport": 6000.0}
+    res = client.post(
+        f"/demo/households/{user}/budget",
+        json={"allocated": {**allocated, **{c: 0.0 for c in zeros}}},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["budget"] == allocated
+
+    household = simulate(household, months=4)
+    result = forecast(household)
+    assert result["method"].startswith("model:"), result["method"]
+    spent = set(DEMO.monthly(user)["category"])
+    for category in zeros:
+        assert category not in spent
+        assert category not in result["breakdown"], (category, result["breakdown"])
 
 
 def test_a_negative_budget_is_rejected():

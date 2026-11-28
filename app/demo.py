@@ -207,7 +207,13 @@ class DemoStore:
     def set_budget(self, user_id: str, allocated: dict[str, float]) -> DemoHousehold:
         with self._lock:
             household = self.get(user_id)
-            household.budget = {c.strip(): float(v) for c, v in allocated.items() if c.strip()}
+            # A 0 is a category the household does not use, and the client
+            # sends one for every category it was not given an amount for.
+            # Kept, each would become a budget feature for the model, which
+            # then predicts a few hundred shillings of spending on it.
+            household.budget = {
+                c.strip(): float(v) for c, v in allocated.items() if c.strip() and v != 0
+            }
             return household
 
     def add_spend(self, user_id: str, category: str, amount: float, day: int | None) -> DemoHousehold:
