@@ -403,4 +403,32 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('Afford asks for the balance after what is already spent', (
+    tester,
+  ) async {
+    await pumpDemoApp(tester, api: demoForecasts(), demoApi: FakeDemoApi());
+    await signUpWithTypicalBudget(tester);
+    await tester.tap(find.text('Afford').last);
+    await tester.pumpAndSettle();
+    expect(find.text('your balance right now'), findsOneWidget);
+
+    await tester.tap(find.text('Simulate').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('demo-spend-category')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('demo-spend-amount')), '5500');
+    await tester.tap(find.byKey(const Key('demo-spend-add')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Afford').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Money you have left now'), findsOneWidget);
+    expect(
+      find.text('after the KSh 5,500 already spent this month'),
+      findsOneWidget,
+    );
+  });
 }

@@ -105,6 +105,12 @@ void main() {
     expect(find.text('Can I afford it?'), findsWidgets);
   });
 
+  testWidgets('the money asked for is the balance now', (tester) async {
+    await openAfford(tester, FakeForecastApi());
+    expect(find.text('Money you have left now'), findsOneWidget);
+    expect(find.text('your balance right now'), findsOneWidget);
+  });
+
   testWidgets('amounts are grouped as typed and sent exactly', (tester) async {
     final api = FakeForecastApi();
     await openAfford(tester, api);
