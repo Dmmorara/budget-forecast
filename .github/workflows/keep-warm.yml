@@ -1,0 +1,29 @@
+# Keeps the free Render instance awake during the defence.
+#
+# Render's free plan spins the service down after about 15 minutes without
+# traffic, and the next request then takes roughly 50 seconds while it starts
+# (see render.yaml). This pings it every 10 minutes so a demo never meets a
+# cold start. The web app is a static site and does not sleep; it is checked
+# so a broken deploy shows up here too.
+#
+# DISABLE IT AFTER THE DEFENCE: Actions > Keep warm > Disable workflow.
+# Left running, it spends free-plan hours on a service nobody is using.
+#
+# GitHub runs scheduled workflows from the default branch only, and may start
+# them some minutes late under load. No secrets are needed: both URLs are public.
+name: Keep warm
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake the service
+        run: curl --fail --silent --show-error --max-time 90 --retry 2 https://budget-forecast-e8ad.onrender.com/health
+
+      - name: Check the web app
+        run: curl --fail --silent --show-error --max-time 90 --retry 2 --output /dev/null https://budget-forecast-web.onrender.com/
