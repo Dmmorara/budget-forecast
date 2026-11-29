@@ -134,6 +134,7 @@ void main() {
     expect(find.text('KSh 8,715'), findsOneWidget); // left, likely
     expect(find.text('KSh -71'), findsOneWidget); // left, cautious
     expect(find.byKey(const Key('afford-over-budget')), findsOneWidget);
+    expect(find.byKey(const Key('afford-no-budget')), findsNothing);
     expect(
       textContaining(
         'Groceries would be KSh 5,728 over its budget of KSh 12,900',
@@ -151,6 +152,29 @@ void main() {
 
     expect(verdictText(tester), 'Affordable');
     expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+    expect(find.byKey(const Key('afford-over-budget')), findsNothing);
+    expect(find.byKey(const Key('afford-no-budget')), findsNothing);
+  });
+
+  testWidgets('a category with no budget says so, and is not over it', (
+    tester,
+  ) async {
+    await openAfford(
+      tester,
+      FakeForecastApi(
+        affordability: (_, _, _, _, _, _) => {
+          ...affordable,
+          'category': 'Groceries',
+          'categoryBudget': null,
+          'categoryForecast': 0.0,
+          'categoryHasBudget': false,
+        },
+      ),
+    );
+    await check(tester, category: 'Groceries');
+
+    expect(find.byKey(const Key('afford-no-budget')), findsOneWidget);
+    expect(textContaining('No budget is set for Groceries'), findsOneWidget);
     expect(find.byKey(const Key('afford-over-budget')), findsNothing);
   });
 

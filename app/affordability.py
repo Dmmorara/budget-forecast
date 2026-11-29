@@ -15,6 +15,10 @@ the forecast for that month, not answered independently of it:
   not_affordable  it does not fit even the likely reading
   unknown         there is no forecast (insufficient_history), so no answer
 
+With a category, the purchase is also set against that category's budget:
+`overBudgetBy` and a clause in the explanation when it would go over, and
+`categoryHasBudget` false when the household set no budget for it (or 0).
+
 The cautious reading is only as honest as the range under it: it is the
 calibrated interval's upper end when the model answers, and the blend's
 history percentiles otherwise (app/forecaster.py). A forecast with no range
@@ -102,15 +106,25 @@ def assess(
     category_fields = {}
     if category is not None:
         category_forecast = forecast.breakdown.get(category, 0.0)
+        # A budget of 0 is no budget to be over: "over a budget of KSh 0" says
+        # nothing the verdict has not.
+        has_budget = category_budget is not None and category_budget > 0
+        over_by = (
+            round(max(category_forecast + amount - category_budget, 0.0), 2)
+            if has_budget else None
+        )
         category_fields = dict(
             category=category,
             categoryForecast=round(category_forecast, 2),
             categoryBudget=None if category_budget is None else round(category_budget, 2),
-            overBudgetBy=(
-                None if category_budget is None
-                else round(max(category_forecast + amount - category_budget, 0.0), 2)
-            ),
+            categoryHasBudget=has_budget,
+            overBudgetBy=over_by,
         )
+        if over_by:
+            explanation = (
+                f"{explanation.removesuffix('.')}, though {category} would go "
+                f"{_kes(over_by)} over its budget."
+            )
 
     return AffordabilityResponse(
         **common,

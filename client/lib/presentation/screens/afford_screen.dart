@@ -245,6 +245,19 @@ class AffordabilityCard extends StatelessWidget {
             ],
           ),
         ),
+        if (r.hasNoBudget) ...[
+          const SizedBox(height: 16),
+          NoticeBanner(
+            key: const Key('afford-no-budget'),
+            icon: Icons.info_outline_rounded,
+            background: Palette.cream,
+            foreground: Palette.muted,
+            child: Text(
+              'No budget is set for ${r.category}.',
+              style: const TextStyle(color: Palette.ink),
+            ),
+          ),
+        ],
         if (r.isOverBudget) ...[
           const SizedBox(height: 16),
           NoticeBanner(

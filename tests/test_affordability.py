@@ -114,14 +114,38 @@ def test_over_budget_by_counts_the_purchase_on_top_of_the_forecast():
     assert result.overBudgetBy == 2000.0
 
 
-def test_within_budget_is_zero_over():
-    assert check(2000.0, category="Groceries", category_budget=15000.0).overBudgetBy == 0.0
+def test_within_budget_is_zero_over_and_the_explanation_says_nothing_of_it():
+    result = check(2000.0, category="Groceries", category_budget=15000.0)
+    assert result.overBudgetBy == 0.0
+    assert result.categoryHasBudget is True
+    assert result.explanation == check(2000.0).explanation
+
+
+@pytest.mark.parametrize("amount, verdict", [
+    (5000.0, "affordable"), (35000.0, "tight"), (90000.0, "not_affordable"),
+])
+def test_going_over_the_category_budget_is_in_the_explanation(amount, verdict):
+    result = check(amount, category="Groceries", category_budget=15000.0)
+    assert result.verdict == verdict
+    over = f"KSh {12000.0 + amount - 15000.0:,.0f}"
+    assert result.explanation.endswith(f", though Groceries would go {over} over its budget.")
+    assert result.explanation.count(". ") == 0
 
 
 def test_no_budget_means_no_over_budget_figure():
     result = check(2000.0, category="Groceries", category_budget=None)
     assert result.categoryForecast == 12000.0
     assert result.categoryBudget is None and result.overBudgetBy is None
+    assert result.categoryHasBudget is False
+    assert "budget" not in result.explanation
+
+
+def test_a_budget_of_zero_is_no_budget_not_over_it():
+    result = check(2000.0, category="Groceries", category_budget=0.0)
+    assert result.categoryBudget == 0.0
+    assert result.categoryHasBudget is False
+    assert result.overBudgetBy is None
+    assert "budget" not in result.explanation
 
 
 def test_a_category_the_forecast_leaves_out_is_forecast_at_zero():
@@ -134,6 +158,7 @@ def test_no_category_means_no_category_figures():
     result = check(2000.0)
     assert result.category is None
     assert result.categoryForecast is None and result.overBudgetBy is None
+    assert result.categoryHasBudget is None
 
 
 # ── the endpoint ──
@@ -192,6 +217,12 @@ def test_a_demo_household_mid_month_counts_what_it_has_spent():
     pets = client.post("/affordability", json=body(user, month=month, year=year, category="Pets"))
     assert pets.status_code == 200, pets.text
     assert pets.json()["categoryBudget"] == 3000.0
+    assert pets.json()["categoryHasBudget"] is True
+
+    # A known category the household set no budget for.
+    medical = client.post("/affordability", json=body(user, month=month, year=year,
+                                                      category="Medical")).json()
+    assert medical["categoryHasBudget"] is False and medical["overBudgetBy"] is None
 
 
 @pytest.mark.parametrize("overrides", [

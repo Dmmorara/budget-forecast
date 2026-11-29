@@ -283,7 +283,8 @@ POST /affordability
 | `committedLikely` / `committedCautious` | `estimatedTotal` / `estimatedTotalHigh`, less `spentSoFar`, never below 0 |
 | `freeLikely` / `freeCautious` | `available` less the committed figure |
 | `verdict` | `affordable` if `amount <= freeCautious`, `tight` if `amount <= freeLikely`, else `not_affordable`; `unknown` when the forecast is `insufficient_history` (committed and free figures are then null) |
-| `overBudgetBy` | `max(categoryForecast + amount - categoryBudget, 0)`, only when a budget is declared for the category |
+| `categoryHasBudget` | with a `category`: whether the household declared a budget above 0 for it; the Afford tab says "No budget is set for ..." when false |
+| `overBudgetBy` | `max(categoryForecast + amount - categoryBudget, 0)`, only when `categoryHasBudget`; when above 0 the explanation ends ", though <category> would go KSh X over its budget" |
 
 `available` and `amount` must be above 0, and a `category` must be one the sandbox or
 the household uses; otherwise 422. An unknown household is a 200 with `unknown`.

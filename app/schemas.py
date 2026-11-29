@@ -302,7 +302,8 @@ class AffordabilityResponse(BaseModel):
     The committed and free figures are null when the verdict is "unknown":
     with no forecast there is nothing to say is committed. The category
     figures are present only when a category was given, and `overBudgetBy`
-    only when the household declared a budget for it.
+    only when the household declared a budget above 0 for it;
+    `categoryHasBudget` says which.
     """
 
     userId: str
@@ -320,6 +321,7 @@ class AffordabilityResponse(BaseModel):
     category: Optional[CategoryName] = None
     categoryBudget: Optional[float] = None
     categoryForecast: Optional[float] = None
+    categoryHasBudget: Optional[bool] = None
     overBudgetBy: Optional[float] = Field(default=None, ge=0.0)
     riskFlag: Optional[RiskFlag] = None
     method: str
