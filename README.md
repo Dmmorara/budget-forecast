@@ -104,6 +104,7 @@ app/
   features.py    the model's features: one definition for fitting and serving
   insights.py    GET /insights: usual spend, spending calendar, discretionary trend
   demo.py        demo households for presentations: sign up, budget, simulated months
+  affordability.py  POST /affordability: a purchase checked against the month's forecast
   evaluate.py    rolling-origin time split, metrics, noise floor
   model.py       the shipped forecaster: fixed obligations + habitual rates
   data.py        real sandbox CSVs if present in data/, synthetic otherwise
@@ -128,6 +129,7 @@ tests/
   test_model.py         the model, paired across populations
   test_insights.py      GET /insights: nothing from the target month, the median,
                         an even spread not reported as a habit
+  test_affordability.py POST /affordability: each verdict at its boundary, spending so far
   test_demo.py          demo households: login, budget, history building up to a forecast
   test_model_pins.py    every model manifest's scikit-learn, numpy and pandas
                         versions match requirements.txt; a bump fails CI
@@ -258,6 +260,33 @@ evenly". With a two-standard-error bar, 10 of the 60 deployed households showed 
 of 12 months), and an evenly spread simulated household is flagged 7 times in 200.
 Discretionary spending is rare: 42 of the 60 households have none in the last 12
 months.
+
+### POST /affordability
+
+"Can this household afford this purchase this month?", checked against the same
+forecast `POST /forecast` returns for that month. Additive; nothing else changes.
+
+```
+POST /affordability
+  in : { "userId": "h015", "month": 10, "year": 2026,
+         "available": 80000, "amount": 5000, "category": "Groceries" }
+  out: { "verdict": "tight", "explanation": "...",
+         "spentSoFar": 0, "committedLikely": 66284.77, "committedCautious": 75070.63,
+         "freeLikely": 13715.23, "freeCautious": 4929.37,
+         "category": "Groceries", "categoryBudget": 12900, "categoryForecast": 13627.6,
+         "overBudgetBy": 5727.6, "riskFlag": null, "method": "...", "isSynthetic": true, ... }
+```
+
+| figure | is |
+|---|---|
+| `spentSoFar` | a demo household's spending in its month in progress; 0 otherwise |
+| `committedLikely` / `committedCautious` | `estimatedTotal` / `estimatedTotalHigh`, less `spentSoFar`, never below 0 |
+| `freeLikely` / `freeCautious` | `available` less the committed figure |
+| `verdict` | `affordable` if `amount <= freeCautious`, `tight` if `amount <= freeLikely`, else `not_affordable`; `unknown` when the forecast is `insufficient_history` (committed and free figures are then null) |
+| `overBudgetBy` | `max(categoryForecast + amount - categoryBudget, 0)`, only when a budget is declared for the category |
+
+`available` and `amount` must be above 0, and a `category` must be one the sandbox or
+the household uses; otherwise 422. An unknown household is a 200 with `unknown`.
 
 ### Demo households, for presentations (`/demo/*`)
 

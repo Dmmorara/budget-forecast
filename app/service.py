@@ -36,6 +36,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from app.affordability import assess
 from app.data import SANDBOX_IS_SYNTHETIC, load_budgets, load_monthly, load_transactions
 from app.demo import DemoHousehold, DemoStore, is_demo
 from app.forecaster import (
@@ -47,6 +48,8 @@ from app.forecaster import (
 )
 from app.insights import insights_for
 from app.schemas import (
+    AffordabilityRequest,
+    AffordabilityResponse,
     BudgetResponse,
     DemoCategoriesResponse,
     DemoHouseholdResponse,
@@ -294,4 +297,55 @@ def demo_categories() -> DemoCategoriesResponse:
     return DemoCategoriesResponse(
         categories=categories,
         typical={c: float(v) for c, v in typical.items()},
+    )
+
+
+# ── POST /affordability (app/affordability.py) ──
+
+
+class UnknownCategory(ValueError):
+    """A category neither the sandbox nor the household has ever used."""
+
+
+def known_categories(user_id: str) -> set[str]:
+    """Every sandbox category, plus any the household itself budgets or has spent on."""
+    monthly, _ = load_monthly()
+    budgets = load_budgets()
+    known = set(monthly["category"]) | set(budgets["category"])
+    known |= set(budget_for(user_id).allocated)
+    if is_demo(user_id):
+        known |= set(DEMO.monthly(user_id)["category"])
+    return known
+
+
+def _spent_so_far(user_id: str, year: int, month: int) -> float:
+    """
+    What a demo household has already spent in its month in progress. A
+    sandbox household's months are all complete or all in the future, and a
+    demo household's other months are not in progress, so 0 for both.
+    """
+    if not is_demo(user_id):
+        return 0.0
+    household = DEMO.find(user_id)
+    if household is None or (household.year, household.month) != (year, month):
+        return 0.0
+    return float(sum(household.spent_this_month().values()))
+
+
+def affordability(body: AffordabilityRequest) -> AffordabilityResponse:
+    if body.category is not None and body.category not in known_categories(body.userId):
+        raise UnknownCategory(body.category)
+
+    # The very forecast POST /forecast returns for this household and month.
+    forecast = handle(Request(userId=body.userId, month=body.month, year=body.year))
+    category_budget = None
+    if body.category is not None:
+        category_budget = budget_for(body.userId).allocated.get(body.category)
+
+    return assess(
+        forecast,
+        user_id=body.userId, year=body.year, month=body.month,
+        available=body.available, amount=body.amount,
+        spent_so_far=_spent_so_far(body.userId, body.year, body.month),
+        category=body.category, category_budget=category_budget,
     )
