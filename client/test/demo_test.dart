@@ -320,4 +320,34 @@ void main() {
       expect(textContaining('demo-1'), findsNothing, reason: tab);
     }
   });
+
+  testWidgets('Months shows the month in progress and the next three', (
+    tester,
+  ) async {
+    final api = demoForecasts();
+    await pumpDemoApp(tester, api: api, demoApi: FakeDemoApi());
+    await signUpWithTypicalBudget(tester);
+    await tester.tap(find.byKey(const Key('demo-simulate-3')));
+    await tester.pumpAndSettle();
+
+    api.forecastCalls.clear();
+    await tester.tap(find.text('Months').last);
+    await tester.pumpAndSettle();
+
+    // January 2027 is in progress: nothing from before the history began.
+    expect(api.forecastCalls.toSet(), {
+      'demo-1 2027-1',
+      'demo-1 2027-2',
+      'demo-1 2027-3',
+      'demo-1 2027-4',
+    });
+    for (final m in [1, 2, 3, 4]) {
+      expect(
+        find.byKey(Key('month-row-${YearMonth(2027, m)}')),
+        findsOneWidget,
+      );
+    }
+    expect(find.byKey(Key('month-row-${YearMonth(2026, 12)}')), findsNothing);
+    expect(textContaining('no forecast yet'), findsNothing);
+  });
 }
