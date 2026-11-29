@@ -3,6 +3,7 @@
 /// Phone (wireframes 4.12b-4.14e): an app bar whose round back button changes
 /// household, and Forecast / Insights / Budget / Months in a bottom
 /// navigation bar. Insights is not in the wireframes; it was added after.
+/// Afford, after Budget, checks a purchase against the month's forecast.
 /// A demo household also gets Simulate, where its history is built up.
 /// Desktop (4.14f): the same three destinations in a side panel card, with
 /// the household at its foot, and breakdown and budget side by side on
@@ -14,6 +15,7 @@ import 'package:provider/provider.dart';
 
 import '../state/demo_controller.dart';
 import '../state/forecast_controller.dart';
+import 'screens/afford_screen.dart';
 import 'screens/breakdown_screen.dart';
 import 'screens/budget_screen.dart';
 import 'screens/comparison_screen.dart';
@@ -38,6 +40,7 @@ enum _Tab {
     Icons.account_balance_wallet_outlined,
     Icons.account_balance_wallet_rounded,
   ),
+  afford('Afford', Icons.shopping_bag_outlined, Icons.shopping_bag_rounded),
   months('Months', Icons.bar_chart_outlined, Icons.bar_chart_rounded),
   simulate('Simulate', Icons.science_outlined, Icons.science_rounded);
 
@@ -104,6 +107,7 @@ class _HomeShellState extends State<HomeShell> {
     _Tab.forecast => householdId,
     _Tab.insights => 'Insights',
     _Tab.budget => 'Budget vs forecast',
+    _Tab.afford => 'Can I afford it?',
     _Tab.months => 'Compare months',
     _Tab.simulate => 'Simulate',
   };
@@ -146,6 +150,7 @@ class _HomeShellState extends State<HomeShell> {
     ),
     _Tab.insights => InsightsScreen(wide: wide),
     _Tab.budget => const BudgetScreen(),
+    _Tab.afford => const AffordScreen(),
     _Tab.months => const ComparisonScreen(),
     _Tab.simulate => DemoScreen(onOpenForecast: () => _select(_Tab.forecast)),
   };
