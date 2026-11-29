@@ -21,6 +21,7 @@ import 'dart:async';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart';
 
+import '../data/affordability.dart';
 import '../data/api_exception.dart';
 import '../data/forecast_api.dart';
 import '../data/insights.dart';
@@ -97,6 +98,10 @@ class ForecastController extends ChangeNotifier {
   final budget = Loadable<BudgetResult>();
   final comparison = Loadable<List<MonthForecast>>();
   final insights = Loadable<InsightsResult>();
+  final affordability = Loadable<AffordabilityResult>();
+
+  /// The last check asked for, so a retry repeats it exactly.
+  ({Decimal available, Decimal amount, String? category})? _affordQuery;
 
   /// The month the current insights were loaded for.
   YearMonth? _insightsMonth;
@@ -143,6 +148,7 @@ class ForecastController extends ChangeNotifier {
     _comparisonCentre = null;
     insights._reset();
     _insightsMonth = null;
+    _resetAffordability();
     return loadForecast();
   }
 
@@ -157,12 +163,15 @@ class ForecastController extends ChangeNotifier {
     _comparisonCentre = null;
     insights._reset();
     _insightsMonth = null;
+    _resetAffordability();
     _notify();
   }
 
   /// Steps the selected month without returning to the household screen.
   Future<void> changeMonth(int delta) {
     _month = _month!.plus(delta);
+    // A check belongs to its month.
+    _resetAffordability();
     return loadForecast();
   }
 
@@ -220,6 +229,39 @@ class ForecastController extends ChangeNotifier {
       insights,
       () => _client.getInsights(_householdId!, month.month, month.year),
     );
+  }
+
+  /// Can the household afford [amount] in the selected month, with
+  /// [available] to spend? Answered by POST /affordability.
+  Future<void> checkAffordability({
+    required Decimal available,
+    required Decimal amount,
+    String? category,
+  }) {
+    _affordQuery = (available: available, amount: amount, category: category);
+    return retryAffordability();
+  }
+
+  /// Repeats the last check, after an error.
+  Future<void> retryAffordability() {
+    final q = _affordQuery!;
+    final month = _month!;
+    return _run(
+      affordability,
+      () => _client.checkAffordability(
+        _householdId!,
+        month.month,
+        month.year,
+        available: q.available,
+        amount: q.amount,
+        category: q.category,
+      ),
+    );
+  }
+
+  void _resetAffordability() {
+    affordability._reset();
+    _affordQuery = null;
   }
 
   /// What changed: the forecast against usual spend, per category, largest
@@ -317,7 +359,13 @@ class ForecastController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    for (final slot in [forecast, budget, comparison, insights]) {
+    for (final slot in [
+      forecast,
+      budget,
+      comparison,
+      insights,
+      affordability,
+    ]) {
       slot._timer?.cancel();
     }
     super.dispose();

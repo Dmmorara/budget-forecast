@@ -16,6 +16,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app.demo import DemoError
 from app.schemas import (
+    AffordabilityRequest,
+    AffordabilityResponse,
     BudgetResponse,
     DemoBudget,
     DemoCategoriesResponse,
@@ -30,6 +32,8 @@ from app.schemas import (
 from app.service import (
     DEMO,
     FORECASTER,
+    UnknownCategory,
+    affordability,
     budget_for,
     demo_categories,
     demo_response,
@@ -128,6 +132,28 @@ def insights_endpoint(
     the three sections null, as POST /forecast answers insufficient_history.
     """
     return insights(userId, month, year)
+
+
+@app.post("/affordability", response_model=AffordabilityResponse)
+def affordability_endpoint(body: AffordabilityRequest) -> AffordabilityResponse:
+    """
+    Can this household afford this purchase this month? Checked against the
+    same forecast POST /forecast returns for the month (additive; see
+    app/affordability.py).
+
+    No forecast (too little history, or an unknown household) is a 200 with
+    verdict "unknown", as POST /forecast answers insufficient_history. A
+    category nobody uses is a 422, in FastAPI's own shape so a client reads
+    it like any other rejected field.
+    """
+    try:
+        return affordability(body)
+    except UnknownCategory as exc:
+        raise HTTPException(status_code=422, detail=[{
+            "loc": ["body", "category"],
+            "msg": f"Unknown category {exc.args[0]!r}",
+            "type": "value_error",
+        }]) from exc
 
 
 # ── demo households, for presentations (app/demo.py) ──

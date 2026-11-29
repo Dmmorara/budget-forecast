@@ -264,3 +264,63 @@ class DemoCategoriesResponse(BaseModel):
 
     categories: list[CategoryName]
     typical: dict[CategoryName, float] = Field(default_factory=dict)
+
+
+# ── POST /affordability ──
+#
+# "Can this household afford this purchase this month?", answered from the
+# same forecast POST /forecast returns for the month, its range, the declared
+# budget and, for a demo household, what it has spent so far. Additive: no
+# other endpoint changes. The arithmetic is in app/affordability.py.
+
+Verdict = Literal[
+    "affordable",      # fits even if the month comes in at the top of its range
+    "tight",           # fits the likely month, not the cautious one
+    "not_affordable",  # does not fit even the likely month
+    "unknown",         # no forecast to check against (insufficient_history)
+]
+
+
+class AffordabilityRequest(BaseModel):
+    """in : { "userId": "h015", "month": 10, "year": 2026, "available": 80000, "amount": 5000, "category": "Groceries" }"""
+
+    userId: str = Field(min_length=1, description="Household/user identifier")
+    month: int = Field(ge=1, le=12, description="The month the purchase falls in, 1-12")
+    year: int = Field(ge=2000, le=2100)
+    available: float = Field(gt=0.0, le=1_000_000_000, description="KES the household has for the month")
+    amount: float = Field(gt=0.0, le=1_000_000_000, description="KES the purchase costs")
+    category: Optional[CategoryName] = Field(
+        default=None, min_length=1, max_length=40,
+        description="The purchase's category; validated against the known categories",
+    )
+
+    model_config = {"extra": "ignore"}
+
+
+class AffordabilityResponse(BaseModel):
+    """
+    The committed and free figures are null when the verdict is "unknown":
+    with no forecast there is nothing to say is committed. The category
+    figures are present only when a category was given, and `overBudgetBy`
+    only when the household declared a budget for it.
+    """
+
+    userId: str
+    month: int = Field(ge=1, le=12)
+    year: int
+    verdict: Verdict
+    explanation: str
+    available: float
+    amount: float
+    spentSoFar: float = Field(ge=0.0)
+    committedLikely: Optional[float] = Field(default=None, ge=0.0)
+    committedCautious: Optional[float] = Field(default=None, ge=0.0)
+    freeLikely: Optional[float] = None
+    freeCautious: Optional[float] = None
+    category: Optional[CategoryName] = None
+    categoryBudget: Optional[float] = None
+    categoryForecast: Optional[float] = None
+    overBudgetBy: Optional[float] = Field(default=None, ge=0.0)
+    riskFlag: Optional[RiskFlag] = None
+    method: str
+    isSynthetic: bool = True
