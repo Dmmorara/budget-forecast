@@ -350,4 +350,57 @@ void main() {
     expect(find.byKey(Key('month-row-${YearMonth(2026, 12)}')), findsNothing);
     expect(textContaining('no forecast yet'), findsNothing);
   });
+
+  testWidgets('no forecast yet says how many months to simulate', (
+    tester,
+  ) async {
+    final (controller, _) = await pumpDemoApp(
+      tester,
+      api: demoForecasts(),
+      demoApi: FakeDemoApi(),
+    );
+    await signUpWithTypicalBudget(tester);
+
+    Future<String> forecastAdvice() async {
+      await tester.tap(find.text('Forecast').last);
+      await tester.pumpAndSettle();
+      expect(find.text('No forecast can be made yet'), findsOneWidget);
+      expect(textContaining('Check the household ID'), findsNothing);
+      final text = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? '')
+          .firstWhere((t) => t.contains('of history before'));
+      await tester.tap(find.text('Simulate').last);
+      await tester.pumpAndSettle();
+      return text;
+    }
+
+    expect(
+      await forecastAdvice(),
+      'The Otienos has 0 months of history before October 2026, and a '
+      'forecast needs 3. Simulate 3 more months to get a forecast.',
+    );
+    await tester.tap(find.byKey(const Key('demo-simulate-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('demo-simulate-1')));
+    await tester.pumpAndSettle();
+    expect(
+      await forecastAdvice(),
+      'The Otienos has 2 months of history before December 2026, and a '
+      'forecast needs 3. Simulate 1 more month to get a forecast.',
+    );
+
+    // A month before the one in progress: simulating cannot add to it.
+    await controller.changeMonth(-1);
+    await tester.tap(find.text('Forecast').last);
+    await tester.pumpAndSettle();
+    expect(
+      textContaining(
+        'The Otienos has 1 month of history before November 2026, and a '
+        'forecast needs 3. Simulated months come after it, so try a later '
+        'month.',
+      ),
+      findsOneWidget,
+    );
+  });
 }
