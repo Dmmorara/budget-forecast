@@ -55,8 +55,12 @@ class Request(BaseModel):
 
     # Extras ignored rather than rejected: forgiving to integrators, while the
     # required fields above still catch the realistic mistake (a typo in a key
-    # name leaves the real key missing, which is a 422).
-    model_config = {"extra": "ignore"}
+    # name leaves the real key missing, which is a 422). The example is what
+    # /docs "Try it out" pre-fills: a sandbox household and month that forecast.
+    model_config = {
+        "extra": "ignore",
+        "json_schema_extra": {"examples": [{"userId": "h043", "month": 10, "year": 2026}]},
+    }
 
 
 class Response(BaseModel):
@@ -294,7 +298,13 @@ class AffordabilityRequest(BaseModel):
         description="The purchase's category; validated against the known categories",
     )
 
-    model_config = {"extra": "ignore"}
+    model_config = {
+        "extra": "ignore",
+        "json_schema_extra": {"examples": [{
+            "userId": "h043", "month": 10, "year": 2026,
+            "available": 110000, "amount": 15000, "category": "Groceries",
+        }]},
+    }
 
 
 class AffordabilityResponse(BaseModel):
