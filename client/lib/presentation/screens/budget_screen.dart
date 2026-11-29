@@ -237,7 +237,7 @@ class _PairRow extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Budget ${budget == null ? 'not declared' : kes(budget)}'
+            '${budget == null || budget == Decimal.zero ? 'No budget set' : 'Budget ${kes(budget)}'}'
             '  ·  Forecast ${kes(forecast)}',
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: Palette.muted),

@@ -162,7 +162,7 @@ void main() {
       expect(breakdown.dx, lessThan(budget.dx));
       expect(api.budgetCalls, ['h015']);
       expect(
-        find.text('Forecast exceeds budget in 3 categories'),
+        find.text('Forecast exceeds budget in 2 categories'),
         findsOneWidget,
       );
     });

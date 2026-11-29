@@ -299,18 +299,29 @@ class ForecastController extends ChangeNotifier {
 
   /// FR-13, computed here because the service does not flag overspending and
   /// is not to be changed to: every category whose forecast exceeds the
-  /// declared budget. Categories with no declared budget cannot exceed one.
+  /// declared budget by more than [isOverBudget] allows. Categories with no
+  /// declared budget, or a budget of 0, cannot exceed one.
   List<String> categoriesOverBudget() {
     final result = forecast.value;
     final allocated = budget.value?.allocated;
     if (result == null || allocated == null) return const [];
     return [
       for (final entry in result.breakdownLargestFirst)
-        if (allocated[entry.key] case final Decimal limit
-            when entry.value > limit)
-          entry.key,
+        if (isOverBudget(entry.value, allocated[entry.key])) entry.key,
     ];
   }
+
+  /// Over by more than 2% AND more than KSh 100: a household simulated from
+  /// its own budget lands a few shillings either side of it, and "over by
+  /// KSh 39" is noise, not a warning. A budget of 0 is no budget.
+  static bool isOverBudget(Decimal forecast, Decimal? budget) =>
+      budget != null &&
+      budget > Decimal.zero &&
+      forecast > budget * _overShare &&
+      forecast - budget > _overMargin;
+
+  static final _overShare = Decimal.parse('1.02');
+  static final _overMargin = Decimal.fromInt(100);
 
   Future<void> _run<T>(Loadable<T> slot, Future<T> Function() fetch) async {
     slot._timer?.cancel();
