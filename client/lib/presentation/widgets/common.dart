@@ -3,9 +3,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../data/api_exception.dart';
 import '../../data/models.dart';
+import '../../state/demo_controller.dart';
 import '../format.dart';
 import '../theme.dart';
 
@@ -238,7 +240,8 @@ class InsufficientHistoryView extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'There are fewer than three months of spending history for '
-              '$householdId before ${monthLabel(month)}, or the household is '
+              '${householdName(context, householdId)} before '
+              '${monthLabel(month)}, or the household is '
               'not known to the service. A forecast needs at least three '
               'months. Check the household ID, or try a later month.',
               style: const TextStyle(color: Palette.ink),
@@ -248,6 +251,15 @@ class InsufficientHistoryView extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The household as the screens name it: a demo household by the name it
+/// signed up with ("Defence household"), a sandbox household by its id.
+String householdName(BuildContext context, String? householdId) {
+  final demo = context.watch<DemoController?>()?.household;
+  return demo != null && demo.userId == householdId
+      ? demo.name
+      : householdId ?? '';
 }
 
 /// "h015  |  October 2026" — the context line under each screen title.

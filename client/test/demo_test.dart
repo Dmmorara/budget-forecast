@@ -297,4 +297,27 @@ void main() {
     expect(controller.dataLastMonth, september2026);
     expect(find.byKey(const Key('household-id')), findsOneWidget);
   });
+
+  testWidgets('every screen names a demo household, never its id', (
+    tester,
+  ) async {
+    await pumpDemoApp(tester, api: demoForecasts(), demoApi: FakeDemoApi());
+    await signUpWithTypicalBudget(tester);
+    await tester.tap(find.byKey(const Key('demo-simulate-3')));
+    await tester.pumpAndSettle();
+
+    for (final tab in [
+      'Simulate',
+      'Forecast',
+      'Insights',
+      'Budget',
+      'Afford',
+      'Months',
+    ]) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      expect(textContaining('The Otienos'), findsWidgets, reason: tab);
+      expect(textContaining('demo-1'), findsNothing, reason: tab);
+    }
+  });
 }

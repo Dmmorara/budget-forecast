@@ -42,7 +42,9 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        ContextLine('${controller.householdId}  |  forecast by month'),
+        ContextLine(
+          '${householdName(context, controller.householdId)}  |  forecast by month',
+        ),
         const SyntheticNotice(),
         const SizedBox(height: 12),
         const SizedBox(height: 4),
