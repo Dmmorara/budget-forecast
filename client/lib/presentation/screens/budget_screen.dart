@@ -40,7 +40,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         ContextLine(
-          '${controller.householdId}  |  ${monthLabel(controller.month!)}',
+          '${householdName(context, controller.householdId)}  |  '
+          '${monthLabel(controller.month!)}',
         ),
         const SyntheticNotice(),
         const SizedBox(height: 16),
@@ -94,7 +95,7 @@ class _Comparison extends StatelessWidget {
         background: Palette.mint,
         foreground: Palette.forest,
         child: Text(
-          'No declared budget for ${controller.householdId}, so there is '
+          'No declared budget for ${householdName(context, controller.householdId)}, so there is '
           'nothing to compare the forecast against.',
         ),
       );
@@ -237,7 +238,7 @@ class _PairRow extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Budget ${budget == null ? 'not declared' : kes(budget)}'
+            '${budget == null || budget == Decimal.zero ? 'No budget set' : 'Budget ${kes(budget)}'}'
             '  ·  Forecast ${kes(forecast)}',
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: Palette.muted),

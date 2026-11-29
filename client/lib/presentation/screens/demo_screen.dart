@@ -31,7 +31,7 @@ class DemoScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        ContextLine('${household.name}  |  ${household.userId}'),
+        ContextLine(household.name),
         const SyntheticNotice(),
         const SizedBox(height: 16),
         _Progress(household: household, onOpenForecast: onOpenForecast),

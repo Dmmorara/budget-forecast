@@ -77,6 +77,8 @@ void main() {
     expect(controller.state, LoadState.loaded);
     expect(find.text('No forecast can be made yet'), findsOneWidget);
     expect(find.textContaining('fewer than three months'), findsOneWidget);
+    expect(find.textContaining('Check the household ID'), findsOneWidget);
+    expect(find.textContaining('Simulate'), findsNothing);
     expect(find.text('Retry'), findsNothing);
     expect(find.textContaining('KSh'), findsNothing);
     expect(find.text(SyntheticNotice.text), findsOneWidget);

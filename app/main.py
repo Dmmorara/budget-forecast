@@ -107,7 +107,10 @@ def endpoint(body: Request) -> Response:
 
 @app.get("/budget", response_model=BudgetResponse)
 def budget(
-    userId: str = Query(min_length=1, description="Household/user identifier"),
+    userId: str = Query(
+        min_length=1, description="Household/user identifier",
+        openapi_examples={"h043": {"summary": "A sandbox household", "value": "h043"}},
+    ),
 ) -> BudgetResponse:
     """
     The household's declared budget per category (FR-09).

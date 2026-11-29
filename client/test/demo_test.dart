@@ -297,4 +297,138 @@ void main() {
     expect(controller.dataLastMonth, september2026);
     expect(find.byKey(const Key('household-id')), findsOneWidget);
   });
+
+  testWidgets('every screen names a demo household, never its id', (
+    tester,
+  ) async {
+    await pumpDemoApp(tester, api: demoForecasts(), demoApi: FakeDemoApi());
+    await signUpWithTypicalBudget(tester);
+    await tester.tap(find.byKey(const Key('demo-simulate-3')));
+    await tester.pumpAndSettle();
+
+    for (final tab in [
+      'Simulate',
+      'Forecast',
+      'Insights',
+      'Budget',
+      'Afford',
+      'Months',
+    ]) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      expect(textContaining('The Otienos'), findsWidgets, reason: tab);
+      expect(textContaining('demo-1'), findsNothing, reason: tab);
+    }
+  });
+
+  testWidgets('Months shows the month in progress and the next three', (
+    tester,
+  ) async {
+    final api = demoForecasts();
+    await pumpDemoApp(tester, api: api, demoApi: FakeDemoApi());
+    await signUpWithTypicalBudget(tester);
+    await tester.tap(find.byKey(const Key('demo-simulate-3')));
+    await tester.pumpAndSettle();
+
+    api.forecastCalls.clear();
+    await tester.tap(find.text('Months').last);
+    await tester.pumpAndSettle();
+
+    // January 2027 is in progress: nothing from before the history began.
+    expect(api.forecastCalls.toSet(), {
+      'demo-1 2027-1',
+      'demo-1 2027-2',
+      'demo-1 2027-3',
+      'demo-1 2027-4',
+    });
+    for (final m in [1, 2, 3, 4]) {
+      expect(
+        find.byKey(Key('month-row-${YearMonth(2027, m)}')),
+        findsOneWidget,
+      );
+    }
+    expect(find.byKey(Key('month-row-${YearMonth(2026, 12)}')), findsNothing);
+    expect(textContaining('no forecast yet'), findsNothing);
+  });
+
+  testWidgets('no forecast yet says how many months to simulate', (
+    tester,
+  ) async {
+    final (controller, _) = await pumpDemoApp(
+      tester,
+      api: demoForecasts(),
+      demoApi: FakeDemoApi(),
+    );
+    await signUpWithTypicalBudget(tester);
+
+    Future<String> forecastAdvice() async {
+      await tester.tap(find.text('Forecast').last);
+      await tester.pumpAndSettle();
+      expect(find.text('No forecast can be made yet'), findsOneWidget);
+      expect(textContaining('Check the household ID'), findsNothing);
+      final text = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? '')
+          .firstWhere((t) => t.contains('of history before'));
+      await tester.tap(find.text('Simulate').last);
+      await tester.pumpAndSettle();
+      return text;
+    }
+
+    expect(
+      await forecastAdvice(),
+      'The Otienos has 0 months of history before October 2026, and a '
+      'forecast needs 3. Simulate 3 more months to get a forecast.',
+    );
+    await tester.tap(find.byKey(const Key('demo-simulate-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('demo-simulate-1')));
+    await tester.pumpAndSettle();
+    expect(
+      await forecastAdvice(),
+      'The Otienos has 2 months of history before December 2026, and a '
+      'forecast needs 3. Simulate 1 more month to get a forecast.',
+    );
+
+    // A month before the one in progress: simulating cannot add to it.
+    await controller.changeMonth(-1);
+    await tester.tap(find.text('Forecast').last);
+    await tester.pumpAndSettle();
+    expect(
+      textContaining(
+        'The Otienos has 1 month of history before November 2026, and a '
+        'forecast needs 3. Simulated months come after it, so try a later '
+        'month.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Afford asks for the balance after what is already spent', (
+    tester,
+  ) async {
+    await pumpDemoApp(tester, api: demoForecasts(), demoApi: FakeDemoApi());
+    await signUpWithTypicalBudget(tester);
+    await tester.tap(find.text('Afford').last);
+    await tester.pumpAndSettle();
+    expect(find.text('your balance right now'), findsOneWidget);
+
+    await tester.tap(find.text('Simulate').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('demo-spend-category')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('demo-spend-amount')), '5500');
+    await tester.tap(find.byKey(const Key('demo-spend-add')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Afford').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Money you have left now'), findsOneWidget);
+    expect(
+      find.text('after the KSh 5,500 already spent this month'),
+      findsOneWidget,
+    );
+  });
 }

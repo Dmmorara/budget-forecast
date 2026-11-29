@@ -89,6 +89,11 @@ class ForecastController extends ChangeNotifier {
   static const comparisonBefore = 3;
   static const comparisonAfter = 1;
 
+  /// A demo household's comparison: the month in progress and the next
+  /// three. Months before it are its history, or before its history began,
+  /// and none of them has a forecast to show.
+  static const demoComparisonMonths = 4;
+
   String? _householdId;
   YearMonth? _month;
   List<String> _recent = const [];
@@ -106,9 +111,9 @@ class ForecastController extends ChangeNotifier {
   /// The month the current insights were loaded for.
   YearMonth? _insightsMonth;
 
-  /// The month the current comparison was loaded around, so it reloads only
-  /// when the selected month has actually changed.
-  YearMonth? _comparisonCentre;
+  /// The first month of the current comparison, so it reloads only when the
+  /// months it would show have actually changed.
+  YearMonth? _comparisonStart;
 
   String? get householdId => _householdId;
   YearMonth? get month => _month;
@@ -145,7 +150,7 @@ class ForecastController extends ChangeNotifier {
     _householdLastMonth = lastMonth;
     budget._reset();
     comparison._reset();
-    _comparisonCentre = null;
+    _comparisonStart = null;
     insights._reset();
     _insightsMonth = null;
     _resetAffordability();
@@ -160,7 +165,7 @@ class ForecastController extends ChangeNotifier {
     forecast._reset();
     budget._reset();
     comparison._reset();
-    _comparisonCentre = null;
+    _comparisonStart = null;
     insights._reset();
     _insightsMonth = null;
     _resetAffordability();
@@ -189,16 +194,13 @@ class ForecastController extends ChangeNotifier {
 
   /// Point and range for consecutive months around the selected one (FR-14).
   Future<void> loadComparison({bool force = false}) async {
+    final months = comparisonMonths();
     if (!force &&
-        _comparisonCentre == _month &&
+        _comparisonStart == months.first &&
         comparison.state != LoadState.idle) {
       return;
     }
-    _comparisonCentre = _month;
-    final months = [
-      for (var i = -comparisonBefore; i <= comparisonAfter; i++)
-        _month!.plus(i),
-    ];
+    _comparisonStart = months.first;
     final userId = _householdId!;
     await _run(comparison, () async {
       final results = await Future.wait([
@@ -213,6 +215,22 @@ class ForecastController extends ChangeNotifier {
           ),
       ];
     });
+  }
+
+  /// The months the comparison shows: around the selected month for a
+  /// sandbox household; for a demo household, [demoComparisonMonths] from the
+  /// month in progress, whichever month is selected.
+  List<YearMonth> comparisonMonths() {
+    if (_householdLastMonth case final last?) {
+      final inProgress = last.plus(1);
+      return [
+        for (var i = 0; i < demoComparisonMonths; i++) inProgress.plus(i),
+      ];
+    }
+    return [
+      for (var i = -comparisonBefore; i <= comparisonAfter; i++)
+        _month!.plus(i),
+    ];
   }
 
   /// Usual spend, spending calendar and discretionary trend for the months
@@ -299,18 +317,29 @@ class ForecastController extends ChangeNotifier {
 
   /// FR-13, computed here because the service does not flag overspending and
   /// is not to be changed to: every category whose forecast exceeds the
-  /// declared budget. Categories with no declared budget cannot exceed one.
+  /// declared budget by more than [isOverBudget] allows. Categories with no
+  /// declared budget, or a budget of 0, cannot exceed one.
   List<String> categoriesOverBudget() {
     final result = forecast.value;
     final allocated = budget.value?.allocated;
     if (result == null || allocated == null) return const [];
     return [
       for (final entry in result.breakdownLargestFirst)
-        if (allocated[entry.key] case final Decimal limit
-            when entry.value > limit)
-          entry.key,
+        if (isOverBudget(entry.value, allocated[entry.key])) entry.key,
     ];
   }
+
+  /// Over by more than 2% AND more than KSh 100: a household simulated from
+  /// its own budget lands a few shillings either side of it, and "over by
+  /// KSh 39" is noise, not a warning. A budget of 0 is no budget.
+  static bool isOverBudget(Decimal forecast, Decimal? budget) =>
+      budget != null &&
+      budget > Decimal.zero &&
+      forecast > budget * _overShare &&
+      forecast - budget > _overMargin;
+
+  static final _overShare = Decimal.parse('1.02');
+  static final _overMargin = Decimal.fromInt(100);
 
   Future<void> _run<T>(Loadable<T> slot, Future<T> Function() fetch) async {
     slot._timer?.cancel();

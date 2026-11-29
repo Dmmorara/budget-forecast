@@ -102,9 +102,9 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  String _title(String householdId, _Tab tab) => switch (tab) {
+  String _title(String household, _Tab tab) => switch (tab) {
     _Tab.forecast when _showBreakdown => 'Category breakdown',
-    _Tab.forecast => householdId,
+    _Tab.forecast => household,
     _Tab.insights => 'Insights',
     _Tab.budget => 'Budget vs forecast',
     _Tab.afford => 'Can I afford it?',
@@ -121,6 +121,7 @@ class _HomeShellState extends State<HomeShell> {
         context.watch<DemoController?>()?.isShowing(householdId) ?? false;
     final tabs = _tabs(demo);
     final tab = tabs.contains(_tab) ? _tab : _Tab.forecast;
+    final name = householdName(context, householdId);
 
     return PopScope(
       canPop: false,
@@ -132,8 +133,8 @@ class _HomeShellState extends State<HomeShell> {
           final wide = constraints.maxWidth >= wideBreakpoint;
           final body = _body(tab, wide);
           return wide
-              ? _wideScaffold(householdId, tabs, tab, body)
-              : _narrowScaffold(householdId, tabs, tab, body);
+              ? _wideScaffold(name, tabs, tab, body)
+              : _narrowScaffold(name, tabs, tab, body);
         },
       ),
     );
@@ -156,7 +157,7 @@ class _HomeShellState extends State<HomeShell> {
   };
 
   Widget _narrowScaffold(
-    String householdId,
+    String household,
     List<_Tab> tabs,
     _Tab tab,
     Widget body,
@@ -172,7 +173,7 @@ class _HomeShellState extends State<HomeShell> {
           onPressed: _back,
         ),
       ),
-      title: Text(_title(householdId, tab), overflow: TextOverflow.ellipsis),
+      title: Text(_title(household, tab), overflow: TextOverflow.ellipsis),
       // Balances the leading button so the title stays centred.
       actions: const [SizedBox(width: 72)],
     ),
@@ -192,7 +193,7 @@ class _HomeShellState extends State<HomeShell> {
   );
 
   Widget _wideScaffold(
-    String householdId,
+    String household,
     List<_Tab> tabs,
     _Tab tab,
     Widget body,
@@ -254,7 +255,7 @@ class _HomeShellState extends State<HomeShell> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
-                                'Household\n$householdId',
+                                'Household\n$household',
                                 style: textTheme.bodyMedium?.copyWith(
                                   color: Palette.muted,
                                 ),

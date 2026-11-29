@@ -21,7 +21,8 @@ class BreakdownScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         ContextLine(
-          '${controller.householdId}  |  ${monthLabel(controller.month!)}',
+          '${householdName(context, controller.householdId)}  |  '
+          '${monthLabel(controller.month!)}',
         ),
         const SyntheticNotice(),
         const SizedBox(height: 16),

@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/affordability.dart';
+import '../../state/demo_controller.dart';
 import '../../state/forecast_controller.dart';
 import '../format.dart';
 import '../theme.dart';
@@ -54,6 +55,21 @@ class _AffordScreenState extends State<AffordScreen> {
     );
   }
 
+  /// What the service will count as spent so far: a demo household's spends
+  /// in its month in progress, and nothing for any other household or month.
+  static Decimal _spentSoFar(
+    BuildContext context,
+    ForecastController controller,
+  ) {
+    final demo = context.watch<DemoController?>()?.household;
+    if (demo == null ||
+        demo.userId != controller.householdId ||
+        demo.month != controller.month) {
+      return Decimal.zero;
+    }
+    return sum(demo.spentThisMonth.values);
+  }
+
   static String? _positive(String? text, String what) {
     final value = parseShillings(text ?? '');
     return value == null || value <= Decimal.zero
@@ -69,12 +85,14 @@ class _AffordScreenState extends State<AffordScreen> {
       ...?controller.forecast.value?.breakdown.keys,
     }.toList()..sort();
     final category = categories.contains(_category) ? _category : null;
+    final spent = _spentSoFar(context, controller);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         ContextLine(
-          '${controller.householdId}  |  ${monthLabel(controller.month!)}',
+          '${householdName(context, controller.householdId)}  |  '
+          '${monthLabel(controller.month!)}',
         ),
         const SyntheticNotice(),
         const SizedBox(height: 16),
@@ -90,9 +108,14 @@ class _AffordScreenState extends State<AffordScreen> {
                   controller: _available,
                   keyboardType: TextInputType.number,
                   inputFormatters: const [ThousandsFormatter()],
-                  decoration: const InputDecoration(
-                    labelText: 'Money available this month',
+                  // The balance now: the check takes what is still to go
+                  // out this month, after what has already been spent.
+                  decoration: InputDecoration(
+                    labelText: 'Money you have left now',
                     prefixText: 'KSh ',
+                    helperText: spent > Decimal.zero
+                        ? 'after the ${kes(spent)} already spent this month'
+                        : 'your balance right now',
                   ),
                   validator: (v) => _positive(v, 'an amount'),
                 ),
@@ -245,6 +268,19 @@ class AffordabilityCard extends StatelessWidget {
             ],
           ),
         ),
+        if (r.hasNoBudget) ...[
+          const SizedBox(height: 16),
+          NoticeBanner(
+            key: const Key('afford-no-budget'),
+            icon: Icons.info_outline_rounded,
+            background: Palette.cream,
+            foreground: Palette.muted,
+            child: Text(
+              'No budget is set for ${r.category}.',
+              style: const TextStyle(color: Palette.ink),
+            ),
+          ),
+        ],
         if (r.isOverBudget) ...[
           const SizedBox(height: 16),
           NoticeBanner(

@@ -42,6 +42,7 @@ class AffordabilityResult {
     required this.category,
     required this.categoryBudget,
     required this.categoryForecast,
+    required this.categoryHasBudget,
     required this.overBudgetBy,
     required this.isSynthetic,
   });
@@ -60,6 +61,9 @@ class AffordabilityResult {
   final String? category;
   final Decimal? categoryBudget;
   final Decimal? categoryForecast;
+
+  /// With a category: false when the household set no budget (or 0) for it.
+  final bool? categoryHasBudget;
   final Decimal? overBudgetBy;
   final bool isSynthetic;
 
@@ -69,6 +73,8 @@ class AffordabilityResult {
       freeCautious == null ? null : freeCautious! - amount;
 
   bool get isOverBudget => overBudgetBy != null && overBudgetBy! > Decimal.zero;
+
+  bool get hasNoBudget => category != null && categoryHasBudget == false;
 
   factory AffordabilityResult.fromJson(Object? json) {
     if (json is! Map<String, Object?>) {
@@ -88,6 +94,10 @@ class AffordabilityResult {
       category: json['category']?.toString(),
       categoryBudget: money('categoryBudget'),
       categoryForecast: money('categoryForecast'),
+      categoryHasBudget: switch (json['categoryHasBudget']) {
+        final bool b => b,
+        _ => null,
+      },
       overBudgetBy: money('overBudgetBy'),
       isSynthetic: json['isSynthetic'] != false,
     );

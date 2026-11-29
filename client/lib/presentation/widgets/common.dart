@@ -3,9 +3,12 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../data/api_exception.dart';
+import '../../data/demo.dart';
 import '../../data/models.dart';
+import '../../state/demo_controller.dart';
 import '../format.dart';
 import '../theme.dart';
 
@@ -219,6 +222,27 @@ class InsufficientHistoryView extends StatelessWidget {
   final String householdId;
   final YearMonth month;
 
+  /// For a demo household, how far it is from a forecast of [month]; null
+  /// for any other household. Simulating adds months after the month in
+  /// progress, so it only helps a month from the month in progress on.
+  String? _demoAdvice(BuildContext context) {
+    final demo = context.watch<DemoController?>()?.household;
+    if (demo == null || demo.userId != householdId) return null;
+    int index(YearMonth m) => m.year * 12 + m.month;
+    final earlier = demo.month.isAfter(month);
+    final history = earlier
+        ? (demo.historyMonths - (index(demo.month) - index(month))).clamp(0, 99)
+        : demo.historyMonths;
+    final had =
+        '${demo.name} has $history ${_months(history)} of history before '
+        '${monthLabel(month)}, and a forecast needs $monthsForForecast.';
+    if (earlier) {
+      return '$had Simulated months come after it, so try a later month.';
+    }
+    final needed = monthsForForecast - history;
+    return '$had Simulate $needed more ${_months(needed)} to get a forecast.';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -237,10 +261,12 @@ class InsufficientHistoryView extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'There are fewer than three months of spending history for '
-              '$householdId before ${monthLabel(month)}, or the household is '
-              'not known to the service. A forecast needs at least three '
-              'months. Check the household ID, or try a later month.',
+              _demoAdvice(context) ??
+                  'There are fewer than three months of spending history for '
+                      '${householdName(context, householdId)} before '
+                      '${monthLabel(month)}, or the household is '
+                      'not known to the service. A forecast needs at least three '
+                      'months. Check the household ID, or try a later month.',
               style: const TextStyle(color: Palette.ink),
             ),
           ],
@@ -248,6 +274,17 @@ class InsufficientHistoryView extends StatelessWidget {
       ),
     );
   }
+}
+
+String _months(int n) => n == 1 ? 'month' : 'months';
+
+/// The household as the screens name it: a demo household by the name it
+/// signed up with ("Defence household"), a sandbox household by its id.
+String householdName(BuildContext context, String? householdId) {
+  final demo = context.watch<DemoController?>()?.household;
+  return demo != null && demo.userId == householdId
+      ? demo.name
+      : householdId ?? '';
 }
 
 /// "h015  |  October 2026" — the context line under each screen title.

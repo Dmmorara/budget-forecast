@@ -241,3 +241,36 @@ def test_a_zero_budget_category_is_never_spent_on():
     records = simulate_month(household, 2026, 10)
     assert "Gambling" not in {r["category"] for r in records}
     assert {r["category"] for r in records} == {"Rent", "Groceries", "Transport"}
+
+
+def test_the_same_name_and_steps_give_the_same_january_forecast(monkeypatch):
+    # Rehearse on one process, present on another: the household signed up on
+    # the day gets a new random id, but its months are drawn from its name.
+    import app.main as main
+    import app.service as service
+
+    forecasts = []
+    for name in ("Defence household", "  DEFENCE household "):
+        store = DemoStore(service.DEMO.first_month)
+        monkeypatch.setattr(service, "DEMO", store)
+        monkeypatch.setattr(main, "DEMO", store)
+        household = client.post("/demo/signup", json={"name": name, "pin": "2026"}).json()
+        user = household["userId"]
+        client.post(f"/demo/households/{user}/budget", json={"allocated": BUDGET})
+        simulate(household)
+        client.post(f"/demo/households/{user}/spend", json={"category": "Transport", "amount": 1500})
+        forecasts.append(forecast(simulate(household, 2)))
+
+    first, second = forecasts
+    assert first["method"].startswith("model:")
+    assert first["estimatedTotal"] == second["estimatedTotal"]
+    assert first["breakdown"] == second["breakdown"]
+
+
+def test_different_names_draw_different_months():
+    store = DemoStore((2026, 10))
+    a, b = store.signup("Household A", "1234"), store.signup("Household B", "1234")
+    store.set_budget(a.user_id, BUDGET)
+    store.set_budget(b.user_id, BUDGET)
+    amounts = lambda h: [r["amount"] for r in simulate_month(h, 2026, 10)]  # noqa: E731
+    assert amounts(a) != amounts(b)

@@ -107,7 +107,17 @@ class DemoHousehold:
         return out
 
 
-def _habit(user_id: str, category: str) -> float:
+def _seed_key(household: "DemoHousehold") -> str:
+    """
+    What a household's simulated months are drawn from: its name, casefolded,
+    not its user_id. The id is random, so seeding by it gave a household signed
+    up on the day different figures from the rehearsal; the same name with the
+    same budget and steps now gives the same months in any process.
+    """
+    return household.name.strip().casefold()
+
+
+def _habit(key: str, category: str) -> float:
     """
     How this household tends to spend against a category's budget: a fixed
     factor per household and category, so one household runs a little over on
@@ -117,12 +127,13 @@ def _habit(user_id: str, category: str) -> float:
     """
     if category in FIXED:
         return 1.0
-    return float(np.random.default_rng(_seed(user_id, category)).uniform(0.85, 1.15))
+    return float(np.random.default_rng(_seed(key, category)).uniform(0.85, 1.15))
 
 
 def simulate_month(household: DemoHousehold, year: int, month: int) -> list[dict]:
     """One month of transactions drawn from the household's budget."""
-    rng = np.random.default_rng(_seed(household.user_id, year, month))
+    key = _seed_key(household)
+    rng = np.random.default_rng(_seed(key, year, month))
     days = monthrange(year, month)[1]
     out = []
     for category, allocated in sorted(household.budget.items()):
@@ -130,7 +141,7 @@ def simulate_month(household: DemoHousehold, year: int, month: int) -> list[dict
             continue
         fixed = category in FIXED
         noise = FIXED_NOISE if fixed else HABITUAL_NOISE
-        total = allocated * _habit(household.user_id, category) * rng.lognormal(0.0, noise)
+        total = allocated * _habit(key, category) * rng.lognormal(0.0, noise)
         if fixed:
             parts = [total]
             when = [int(rng.integers(1, 6))]

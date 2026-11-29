@@ -474,6 +474,7 @@ const h015Tight = {
   'category': 'Groceries',
   'categoryBudget': 12900.0,
   'categoryForecast': 13627.6,
+  'categoryHasBudget': true,
   'overBudgetBy': 5727.6,
   'riskFlag': null,
   'method': 'model:extratrees-v2',
