@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:decimal/decimal.dart';
 import 'package:http/http.dart' as http;
 
+import 'affordability.dart';
 import 'api_exception.dart';
 import 'demo.dart';
 import 'insights.dart';
@@ -18,6 +19,14 @@ abstract interface class ForecastApi {
   Future<ForecastResult> getForecast(String userId, int month, int year);
   Future<BudgetResult> getBudget(String userId);
   Future<InsightsResult> getInsights(String userId, int month, int year);
+  Future<AffordabilityResult> checkAffordability(
+    String userId,
+    int month,
+    int year, {
+    required Decimal available,
+    required Decimal amount,
+    String? category,
+  });
 }
 
 class ForecastApiClient implements ForecastApi, DemoApi {
@@ -72,6 +81,34 @@ class ForecastApiClient implements ForecastApi, DemoApi {
       ),
     );
     return InsightsResult.fromJson(body);
+  }
+
+  @override
+  Future<AffordabilityResult> checkAffordability(
+    String userId,
+    int month,
+    int year, {
+    required Decimal available,
+    required Decimal amount,
+    String? category,
+  }) async {
+    final body = await _send(
+      () => _client.post(
+        _endpoint('/affordability'),
+        headers: const {'Content-Type': 'application/json'},
+        // A JSON number has to pass through a double on the wire; the
+        // response is parsed back to Decimal, as for the forecast.
+        body: jsonEncode({
+          'userId': userId,
+          'month': month,
+          'year': year,
+          'available': available.toDouble(),
+          'amount': amount.toDouble(),
+          'category': ?category,
+        }),
+      ),
+    );
+    return AffordabilityResult.fromJson(body);
   }
 
   // ── demo households (data/demo.dart) ──

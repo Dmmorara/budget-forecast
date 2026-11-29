@@ -7,6 +7,7 @@ library;
 
 import 'dart:async';
 
+import 'package:budget_forecast_client/data/affordability.dart';
 import 'package:budget_forecast_client/data/api_exception.dart';
 import 'package:budget_forecast_client/data/forecast_api.dart';
 import 'package:budget_forecast_client/data/insights.dart';
@@ -14,6 +15,7 @@ import 'package:budget_forecast_client/data/models.dart';
 import 'package:budget_forecast_client/data/recent_households.dart';
 import 'package:budget_forecast_client/presentation/app.dart';
 import 'package:budget_forecast_client/state/forecast_controller.dart';
+import 'package:decimal/decimal.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -441,6 +443,43 @@ typedef InsightsHandler = FutureOr<Object?> Function(
   int year,
 );
 
+typedef AffordabilityHandler = FutureOr<Object?> Function(
+  String userId,
+  int month,
+  int year,
+  Decimal available,
+  Decimal amount,
+  String? category,
+);
+
+/// POST /affordability for h015, October 2026: 80,000 available against the
+/// October forecast (66,284.77, top of range 75,070.63) for 5,000 of
+/// groceries, which fits the likely month only.
+const h015Tight = {
+  'userId': 'h015',
+  'month': 10,
+  'year': 2026,
+  'verdict': 'tight',
+  'explanation':
+      'Probably, but it is tight: it leaves KSh 8,715 if the month goes as '
+      'forecast, and the month would be KSh 71 short if spending reaches the '
+      'top of its range.',
+  'available': 80000.0,
+  'amount': 5000.0,
+  'spentSoFar': 0.0,
+  'committedLikely': 66284.77,
+  'committedCautious': 75070.63,
+  'freeLikely': 13715.23,
+  'freeCautious': 4929.37,
+  'category': 'Groceries',
+  'categoryBudget': 12900.0,
+  'categoryForecast': 13627.6,
+  'overBudgetBy': 5727.6,
+  'riskFlag': null,
+  'method': 'model:extratrees-v2',
+  'isSynthetic': true,
+};
+
 /// Handlers return a JSON map (parsed exactly as the real client parses it),
 /// or throw an [ApiException].
 class FakeForecastApi implements ForecastApi {
@@ -448,13 +487,17 @@ class FakeForecastApi implements ForecastApi {
     ForecastHandler? forecast,
     BudgetHandler? budget,
     InsightsHandler? insights,
+    AffordabilityHandler? affordability,
   }) : forecast = forecast ?? ((_, _, _) => h015October),
        budget = budget ?? ((_) => h015Budget),
-       insights = insights ?? ((_, _, _) => h015Insights);
+       insights = insights ?? ((_, _, _) => h015Insights),
+       affordability = affordability ?? ((_, _, _, _, _, _) => h015Tight);
 
   ForecastHandler forecast;
   BudgetHandler budget;
   InsightsHandler insights;
+  AffordabilityHandler affordability;
+  final affordabilityCalls = <String>[];
   final forecastCalls = <String>[];
   final budgetCalls = <String>[];
   final insightsCalls = <String>[];
@@ -475,6 +518,21 @@ class FakeForecastApi implements ForecastApi {
   Future<InsightsResult> getInsights(String userId, int month, int year) async {
     insightsCalls.add('$userId $year-$month');
     return InsightsResult.fromJson(await insights(userId, month, year));
+  }
+
+  @override
+  Future<AffordabilityResult> checkAffordability(
+    String userId,
+    int month,
+    int year, {
+    required Decimal available,
+    required Decimal amount,
+    String? category,
+  }) async {
+    affordabilityCalls.add('$userId $year-$month $available $amount $category');
+    return AffordabilityResult.fromJson(
+      await affordability(userId, month, year, available, amount, category),
+    );
   }
 }
 
