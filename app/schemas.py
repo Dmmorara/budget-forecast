@@ -182,13 +182,26 @@ class DiscretionaryTrend(BaseModel):
     months: list[DiscretionaryMonth]
 
 
+class HistoryMonth(BaseModel):
+    """
+    One past month's total spend and its largest category: the history the
+    volatile flag is computed from, so a client can show which month drives it.
+    """
+
+    month: YearMonthText
+    total: float = Field(ge=0.0, description="KES")
+    largestCategory: Optional[CategoryName] = None
+    largestAmount: float = Field(ge=0.0, default=0.0, description="KES")
+
+
 class InsightsResponse(BaseModel):
     """
     out of GET /insights?userId=...&month=...&year=...:
 
       { "userId": "h015", "month": 10, "year": 2026, "historyMonths": 18,
         "usual": {...} | null, "calendar": {...} | null,
-        "discretionary": {...} | null, "isSynthetic": true }
+        "discretionary": {...} | null, "history": [...] | null,
+        "isSynthetic": true }
 
     Fewer than three months of history before the target, or an unknown
     household, is a 200 with the three sections null: the same threshold and
@@ -203,6 +216,10 @@ class InsightsResponse(BaseModel):
     usual: Optional[UsualSpend] = None
     calendar: Optional[SpendingCalendar] = None
     discretionary: Optional[DiscretionaryTrend] = None
+    history: Optional[list[HistoryMonth]] = Field(
+        default=None,
+        description="Every month before the target, oldest first (additive)",
+    )
     isSynthetic: bool = True
 
 

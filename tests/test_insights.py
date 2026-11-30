@@ -181,3 +181,22 @@ def test_endpoint_answers_an_unknown_household_with_200_and_empty_sections():
 )
 def test_endpoint_rejects_a_bad_request_with_422(params):
     assert client.get("/insights", params=params).status_code == 422
+
+
+# ── history (the months behind the volatile flag) ──
+
+
+def test_history_lists_every_prior_month_with_its_largest_category():
+    rows = _monthly("h1", SIX, {"Rent": 20000.0, "Groceries": 8000.0})
+    rows.append(("h1", "2026-06-20 09:00", "Rent", 300000.0))
+    got = insights_for(_records(rows), "h1", 2026, 10)
+    assert [m.month for m in got.history] == SIX
+    june = got.history[2]
+    assert june.total == 328000.0
+    assert (june.largestCategory, june.largestAmount) == ("Rent", 320000.0)
+    assert got.history[0].total == 28000.0
+
+
+def test_history_is_empty_with_too_little_history():
+    got = insights_for(_records(_monthly("h1", SIX[:2], {"Rent": 1.0})), "h1", 2026, 10)
+    assert got.history is None

@@ -8,6 +8,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/insights.dart';
 import '../../data/models.dart';
 import '../../state/forecast_controller.dart';
 import '../format.dart';
@@ -61,6 +62,7 @@ class DashboardScreen extends StatelessWidget {
             ],
             const SizedBox(height: 16),
             _WhatChangedPreview(onSeeAll: onOpenInsights),
+            const _SpendingHistory(),
             const SizedBox(height: 16),
             if (wide)
               _WidePanels(result: result)
@@ -638,6 +640,93 @@ class _WhatChangedPreviewState extends State<_WhatChangedPreview> {
       forecastReady: true,
       limit: 3,
       onSeeAll: widget.onSeeAll,
+    );
+  }
+}
+
+/// Every past month's total, so the history behind the volatile flag is
+/// visible: one exceptional month is enough to raise it. Reads the insights
+/// the "What changed" card loads, and shows nothing until they arrive.
+class _SpendingHistory extends StatelessWidget {
+  const _SpendingHistory();
+
+  static HistoryMonth _largest(List<HistoryMonth> history) =>
+      history.reduce((a, b) => b.total > a.total ? b : a);
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<ForecastController>();
+    final insights = controller.insights;
+    final history = insights.value?.history;
+    if (insights.state != LoadState.loaded ||
+        history == null ||
+        history.length < 3) {
+      return const SizedBox.shrink();
+    }
+
+    final largest = _largest(history);
+    final totals = [for (final m in history) m.total]..sort();
+    final typical = totals[totals.length ~/ 2];
+    String label(YearMonth m) => '${monthShort(m)} ${m.year}';
+    const muted = TextStyle(color: Palette.muted, fontSize: 12);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: SectionCard(
+        key: const Key('spending-history'),
+        title: 'Monthly spending so far',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${label(history.first.month)} to ${label(history.last.month)}'
+              '  ·  typical month ${kes(typical)}',
+              style: muted,
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 96,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final m in history)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                        child: Tooltip(
+                          message: '${label(m.month)}: ${kes(m.total)}',
+                          child: FractionallySizedBox(
+                            alignment: Alignment.bottomCenter,
+                            heightFactor:
+                                fractionOf(m.total, largest.total)
+                                    .clamp(0.02, 1.0)
+                                    .toDouble(),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: identical(m, largest)
+                                    ? Palette.above
+                                    : Palette.sage,
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(3),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Highest: ${label(largest.month)}, ${kes(largest.total)}'
+              '${largest.largestCategory == null ? '' : ', of which ${largest.largestCategory} ${kes(largest.largestAmount)}'}',
+              key: const Key('spending-history-highest'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

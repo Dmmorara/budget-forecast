@@ -30,6 +30,7 @@ from app.forecaster import MIN_MONTHS_FOR_FORECAST
 from app.schemas import (
     DiscretionaryMonth,
     DiscretionaryTrend,
+    HistoryMonth,
     InsightsResponse,
     MonthPart,
     SpendingCalendar,
@@ -193,4 +194,20 @@ def insights_for(
             )
         )
     answer.discretionary = DiscretionaryTrend(categories=list(DISCRETIONARY), months=trend)
+
+    # Every month before the target, so a client can show the history behind
+    # the volatile flag (one exceptional month is enough to raise it).
+    history = []
+    for period in months:
+        row = table.loc[period]
+        top = row.idxmax() if row.max() > 0 else None
+        history.append(
+            HistoryMonth(
+                month=_month_text(period),
+                total=_money(row.sum()),
+                largestCategory=top,
+                largestAmount=_money(row.max()) if top is not None else 0.0,
+            )
+        )
+    answer.history = history
     return answer

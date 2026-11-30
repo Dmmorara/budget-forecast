@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:budget_forecast_client/config.dart';
 import 'package:budget_forecast_client/data/api_exception.dart';
 import 'package:budget_forecast_client/data/forecast_api.dart';
+import 'package:budget_forecast_client/data/insights.dart';
 import 'package:budget_forecast_client/data/models.dart';
 import 'package:budget_forecast_client/data/recent_households.dart';
 import 'package:budget_forecast_client/presentation/format.dart';
@@ -96,6 +97,37 @@ void main() {
 
     test('an unknown household is an empty budget, not an error', () {
       expect(BudgetResult.fromJson(emptyBudget).isEmpty, isTrue);
+    });
+  });
+
+  group('InsightsResult history', () {
+    test('parses the months before the target, oldest first', () {
+      final result = InsightsResult.fromJson({
+        'userId': 'h002',
+        'month': 10,
+        'year': 2026,
+        'historyMonths': 2,
+        'history': [
+          {'month': '2025-05', 'total': 84503.0, 'largestCategory': 'Rent', 'largestAmount': 22530.0},
+          {'month': '2025-06', 'total': 408027.0, 'largestCategory': 'Rent', 'largestAmount': 326756.0},
+        ],
+        'isSynthetic': true,
+      });
+      expect(result.history, hasLength(2));
+      expect(result.history![1].month, const YearMonth(2025, 6));
+      expect(result.history![1].total, d('408027'));
+      expect(result.history![1].largestCategory, 'Rent');
+    });
+
+    test('is null when the service sends none', () {
+      final result = InsightsResult.fromJson({
+        'userId': 'h002',
+        'month': 10,
+        'year': 2026,
+        'historyMonths': 0,
+        'isSynthetic': true,
+      });
+      expect(result.history, isNull);
     });
   });
 
