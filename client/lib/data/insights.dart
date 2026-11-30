@@ -18,6 +18,7 @@ class InsightsResult {
     required this.usual,
     required this.calendar,
     required this.discretionary,
+    this.history,
     required this.isSynthetic,
   });
 
@@ -32,6 +33,10 @@ class InsightsResult {
   final UsualSpend? usual;
   final SpendingCalendar? calendar;
   final DiscretionaryTrend? discretionary;
+
+  /// Every month before [month], oldest first, with its largest category.
+  /// Null when the service sends none (older versions, too little history).
+  final List<HistoryMonth>? history;
   final bool isSynthetic;
 
   bool get isInsufficient => usual == null;
@@ -53,7 +58,40 @@ class InsightsResult {
       discretionary: map['discretionary'] == null
           ? null
           : DiscretionaryTrend.fromJson(map['discretionary']),
+      history: map['history'] == null
+          ? null
+          : [
+              for (final (i, raw) in _list(map['history'], 'history').indexed)
+                HistoryMonth.fromJson(raw, 'history[$i]'),
+            ],
       isSynthetic: map['isSynthetic'] != false,
+    );
+  }
+}
+
+/// One past month: its total and the category that made up most of it.
+class HistoryMonth {
+  const HistoryMonth({
+    required this.month,
+    required this.total,
+    required this.largestCategory,
+    required this.largestAmount,
+  });
+
+  final YearMonth month;
+  final Decimal total;
+  final String? largestCategory;
+  final Decimal largestAmount;
+
+  factory HistoryMonth.fromJson(Object? json, String field) {
+    final map = _object(json, field);
+    return HistoryMonth(
+      month: _month(map['month'], '$field.month'),
+      total: moneyFromJson(map['total'], '$field.total'),
+      largestCategory: map['largestCategory']?.toString(),
+      largestAmount: map['largestAmount'] == null
+          ? Decimal.zero
+          : moneyFromJson(map['largestAmount'], '$field.largestAmount'),
     );
   }
 }
