@@ -108,8 +108,18 @@ void main() {
         'year': 2026,
         'historyMonths': 2,
         'history': [
-          {'month': '2025-05', 'total': 84503.0, 'largestCategory': 'Rent', 'largestAmount': 22530.0},
-          {'month': '2025-06', 'total': 408027.0, 'largestCategory': 'Rent', 'largestAmount': 326756.0},
+          {
+            'month': '2025-05',
+            'total': 84503.0,
+            'largestCategory': 'Rent',
+            'largestAmount': 22530.0,
+          },
+          {
+            'month': '2025-06',
+            'total': 408027.0,
+            'largestCategory': 'Rent',
+            'largestAmount': 326756.0,
+          },
         ],
         'isSynthetic': true,
       });

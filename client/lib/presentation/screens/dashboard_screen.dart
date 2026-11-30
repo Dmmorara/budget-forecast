@@ -697,10 +697,10 @@ class _SpendingHistory extends StatelessWidget {
                           message: '${label(m.month)}: ${kes(m.total)}',
                           child: FractionallySizedBox(
                             alignment: Alignment.bottomCenter,
-                            heightFactor:
-                                fractionOf(m.total, largest.total)
-                                    .clamp(0.02, 1.0)
-                                    .toDouble(),
+                            heightFactor: fractionOf(
+                              m.total,
+                              largest.total,
+                            ).clamp(0.02, 1.0).toDouble(),
                             child: Container(
                               decoration: BoxDecoration(
                                 color: identical(m, largest)
