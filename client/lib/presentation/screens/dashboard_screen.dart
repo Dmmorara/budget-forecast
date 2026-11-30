@@ -671,7 +671,7 @@ class _SpendingHistory extends StatelessWidget {
     const muted = TextStyle(color: Palette.muted, fontSize: 12);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(top: 16),
       child: SectionCard(
         key: const Key('spending-history'),
         title: 'Monthly spending so far',

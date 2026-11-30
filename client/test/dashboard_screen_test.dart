@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:budget_forecast_client/presentation/screens/insights_screen.dart';
 import 'package:budget_forecast_client/presentation/widgets/common.dart';
 import 'package:budget_forecast_client/state/forecast_controller.dart';
 import 'package:flutter/material.dart';
@@ -246,5 +247,34 @@ void main() {
     expect(controller.householdId, isNull);
     expect(controller.state, LoadState.idle);
     expect(find.text('Show forecast'), findsOneWidget);
+  });
+  testWidgets('the spending history sits apart from What changed', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      api: FakeForecastApi(
+        insights: (_, _, _) => {
+          ...h015Insights,
+          'history': [
+            for (final m in ['2026-07', '2026-08', '2026-09'])
+              {
+                'month': m,
+                'total': 57159.0,
+                'largestCategory': 'Rent',
+                'largestAmount': 15247.0,
+              },
+          ],
+        },
+      ),
+    );
+    await showForecast(tester, 'h015');
+
+    final history = find.byKey(const Key('spending-history'));
+    await tester.ensureVisible(history);
+    await tester.pumpAndSettle();
+    final changedBottom = tester.getBottomLeft(find.byType(WhatChangedCard)).dy;
+    final historyTop = tester.getTopLeft(history).dy;
+    expect(historyTop - changedBottom, 16);
   });
 }
